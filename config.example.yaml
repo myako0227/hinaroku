@@ -1,0 +1,39 @@
+# ひな録 運用設定サンプル
+# 使い方: config.yaml は任意（無くても既定値で動く）。必要な項目だけ、このファイルをコピーして編集する（gitignore 対象）。
+# 認証情報（radiko のメール/パスワード）はここではなく secrets.yaml に置く。
+#
+# 注意: UI（設定画面）で設定できる項目は DB の値が優先され、この YAML はフォールバックになる
+#       （保存先フォルダ等）。ここだけを直しても UI 側の設定が残っていると効かない。
+
+# バッチは画面の起動時に 30 分おきで Windows タスクに登録される（この YAML では指定しない）。
+
+# 録音ファイルの保存先（絶対パス推奨。gitignore 済みの場所に置く）
+output_dir: 'C:/hinaroku/recordings'
+
+radiko:
+  # プレミアム会員のエリアフリー視聴を使うか
+  area_free: true
+
+tools:
+  # ffmpeg のパス（PATH が通っていれば "ffmpeg" で可）。**全録音/DL 経路で必須**。
+  # radiko タイムフリーは外部ツールではなく Node 内製実装(src/lib/radiko.ts)で取得し、
+  # 分割チャンクの結合に ffmpeg を使う。らじる聴き逃し(HLS)の録音にも使う。
+  ffmpeg_path: 'ffmpeg'
+
+# 通知（任意）。空なら無効。
+# ntfy_topic を設定すると、録音の成功/失敗があった実行の終わりに ntfy.sh へ通知する
+# （毎回の空振り実行では鳴らさない）。購読はスマホ等の ntfy アプリで同じトピックを開くだけ。
+# 自ホストの ntfy を使う場合は環境変数 HINAROKU_NTFY_SERVER でサーバ URL を上書きできる。
+notify:
+  ntfy_topic: ''
+
+# ポッドキャストはこの config ではなく UI（http://localhost:4939/podcasts）で登録/管理する。
+#   - 標準 RSS/Atom フィード URL（enclosure に音声直リンク）
+#   - radiko ポッドキャストのチャンネル URL（https://radiko.jp/podcast/channels/<id>。過去回含む全話を取得）
+# キーワード照合はせず、UI で番組→エピソードを選んで一括ダウンロードする。保存先は上の output_dir。
+# ※ Spotify/Apple 等の「視聴ページ URL」はフィードではないため不可（裏の公開 RSS があればそれを登録）。
+
+# ─────────────────────────────────────────────────────────────────────
+# ログのファイル出力は config ではなく環境変数で指定する（logger は config 非依存のため）:
+#   HINAROKU_LOG_FILE=C:\hinaroku\logs\batch.log
+# Task Scheduler 起動時はコンソールが無く stdout が消えるので、この変数を設定して残すこと。

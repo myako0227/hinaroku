@@ -1,0 +1,46 @@
+{
+  "name": "hinaroku",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "predev": "chcp 65001 >NUL",
+    "dev": "next dev -H 127.0.0.1 -p 4939",
+    "build": "next build",
+    "prestart": "chcp 65001 >NUL",
+    "start": "next start -H 127.0.0.1 -p 4939",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prebatch": "chcp 65001 >NUL",
+    "batch": "tsx src/batch.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "fast-xml-parser": "^5.10.1",
+    "next": "^16.4.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "yaml": "^2.9.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "^16.4.6",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.0",
+    "typescript": "^5",
+    "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "postcss": "^8.5.18",
+    "sharp": "^0.35.4"
+  }
+}

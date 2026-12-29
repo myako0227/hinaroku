@@ -1,0 +1,115 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+# setup.bat が取得する Node.js と ffmpeg
+/.runtime/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# hinaroku: 運用設定と認証情報（個人利用専用・絶対にコミットしない）
+# secrets.yaml は radiko プレミアム会員のメール/パスワードを含む
+/config.yaml
+/secrets.yaml
+# ローカルデータ（SQLite: keywords / reservations / recorded_programs）
+/data/
+*.db
+*.sqlite
+*.sqlite3
+# 録音成果物（誤ってリポジトリに含めない）
+/recordings/
+# バッチ/録音のログ（タスクスケジューラ起動時のログ出力先）
+/logs/
+
+# Claude Code
+# 共有の再利用資産（ローカルにだけ置く。コミットしない）
+/.claude/agents
+/.claude/skills
+/.claude/rules
+/.claude/hooks
+/.claude/commands
+# ローカル個人設定（マシン固有の許可。共有しない）
+/.claude/settings.local.json
+
+# Codex の実行時・個人ローカル状態
+/.agents/skills/
+/.codex/
+
+# serena cache
+/.serena/
+
+# Playwright MCP の検証用スクリーンショット等
+/.playwright-mcp
+
+# agmsg（エージェント間メッセージング）のローカル状態
+/.grok/
+.next-verify/
+/.rtk/
+/.scratch/
+.agents/
+.codex/
+.serena/
+.claude/
+
+# スキルのインストールで生成されるロックファイル（ツール管理・git 対象外）
+skills-lock.json
+
+# 認証情報・設定の控えやコピー（名前を変えたものも除外し、記入例だけを残す）
+*secrets*.yaml*
+*secrets*.yml*
+/config*.yaml*
+/config*.yml*
+!/secrets.example.yaml
+!/config.example.yaml
+# 別の場所に置いた録音・ログ
+*.m4a
+*.mp3
+*.mp4
+*.log
+
+# 作業メモ（.git/info/exclude だけに書くと、新しいリポジトリで外れる）
+/handoff.md
+/.handoff.md
+# SQLite の作業ファイル（別の場所に置いた DB の分も）
+*.db-wal
+*.db-shm
+*.db-journal
+
+# AI ツール向けの開発メモ（公開しない）
+/AGENTS.md
+/CLAUDE.md

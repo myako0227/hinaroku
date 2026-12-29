@@ -1,0 +1,6 @@
+# Windows 用スクリプトは CRLF を維持（cmd / wscript / PowerShell の互換性のため）。
+# ※ 全体の強制 LF 化はしない（履歴ノイズと merge conflict を避けるため。個別拡張子のみ指定）。
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.vbs text eol=crlf
+*.ps1 text eol=crlf
