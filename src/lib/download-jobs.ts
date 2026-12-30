@@ -5,12 +5,12 @@
 import { join } from 'node:path'
 import { clipToPath, folderNameFor } from '../downloader'
 import { downloadAesHls } from './hls-aes'
-import { downloadEpisodes, feedFromRow } from './podcasts'
+import { downloadEpisodes, feedFromRow, type PodcastDownloadEvent } from './podcasts'
 import { getOutputDir, getPodcast, markRecorded, OUTPUT_SUBDIRS, type DB } from './db'
 import { loadConfig, type Config } from './config'
 import { failureReason } from './failure-reason'
 import { logger } from './logger'
-import type { DownloadKind } from './queue-types'
+import { PODCAST_PROGRESS_UNIT, type DownloadKind } from './queue-types'
 
 export interface JobContext {
   db: DB
@@ -86,6 +86,13 @@ async function runNhkOndemand(payload: Record<string, unknown>, ctx: JobContext)
   return savedMessage(result.filePath, false)
 }
 
+/** ポッドキャストの進捗。1 話を PODCAST_PROGRESS_UNIT として、受信した割合も数える。 */
+export function podcastProgress(ev: PodcastDownloadEvent): { done: number; total: number } {
+  const received = ev.bytesTotal ? Math.min(1, (ev.done ?? 0) / ev.bytesTotal) : 0
+  const episodes = ev.status ? ev.index : ev.index - 1 + received
+  return { done: Math.floor(episodes * PODCAST_PROGRESS_UNIT), total: ev.total * PODCAST_PROGRESS_UNIT }
+}
+
 async function runPodcast(payload: Record<string, unknown>, ctx: JobContext): Promise<string> {
   const podcastId = Number(payload.podcastId)
   const guids = Array.isArray(payload.guids) ? payload.guids.map((g) => String(g)) : []
@@ -99,10 +106,14 @@ async function runPodcast(payload: Record<string, unknown>, ctx: JobContext): Pr
     guids,
     getOutputDir(ctx.db, config.output_dir, OUTPUT_SUBDIRS.podcast),
     {},
-    // 進捗は「何話目/全何話」で表す（1話内のバイト進捗はキューでは丸める）。
-    (ev) => ctx.onProgress(ev.status ? ev.index : Math.max(0, ev.index - 1), ev.total),
+    (ev) => {
+      const { done, total } = podcastProgress(ev)
+      ctx.onProgress(done, total)
+    },
     ctx.signal,
   )
+  // キャンセルで残りがあるときは、完了にしない。
+  if (ctx.signal.aborted && result.downloaded + result.skipped < guids.length) throw new Error('キャンセルしました。')
   const message = `録音完了: 成功 ${result.downloaded} / スキップ ${result.skipped} / 失敗 ${result.failed}`
   // 1話でも失敗があれば error にして /queue から再試行できるようにする
   // （skipped=DL済みの重複回避なので、再試行しても既取得分は二重DLされない）。

@@ -5,6 +5,9 @@
 /** ダウンロードの種類（= 実行ロジックの分岐キー。download-jobs.ts の executeDownloadJob と対応）。 */
 export type DownloadKind = 'nhk-ondemand' | 'podcast'
 
+/** ポッドキャストの進捗で、1 話を表す値（done / total はこの倍数で数える）。 */
+export const PODCAST_PROGRESS_UNIT = 100
+
 export const DOWNLOAD_KINDS: readonly DownloadKind[] = ['nhk-ondemand', 'podcast']
 
 export function isDownloadKind(v: unknown): v is DownloadKind {

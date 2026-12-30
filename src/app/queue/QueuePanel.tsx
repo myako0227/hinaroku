@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
-import { DOWNLOAD_KIND_LABELS, type QueueItemView } from '@/lib/queue-types'
+import { DOWNLOAD_KIND_LABELS, type QueueItemView, PODCAST_PROGRESS_UNIT } from '@/lib/queue-types'
 import { ClearHistoryButton } from './ClearHistoryButton'
 
 // サーバ側ダウンロードキューのライブ表示。1.5 秒間隔で /api/queue をポーリングする。
@@ -49,6 +49,9 @@ function Row({ item, onChanged }: { item: QueueItemView; onChanged: () => void }
   // 区切りが 1 つ以下の録音は、割合が分からない。
   const counted = item.total > 1
   const pct = counted ? Math.round((item.done / item.total) * 100) : 0
+  // ポッドキャストは件数で出す。1 件だけなら割合だけにする。
+  const unit = item.kind === 'podcast' ? PODCAST_PROGRESS_UNIT : 1
+  const count = item.total / unit
   return (
     <li className="py-3 text-sm">
       <div className="flex items-start gap-2">
@@ -87,9 +90,9 @@ function Row({ item, onChanged }: { item: QueueItemView; onChanged: () => void }
         <div className="mt-1">
           <div className="flex justify-between text-xs text-muted ">
             <span>{counted ? `${pct}%` : '録音中…'}</span>
-            {counted ? (
+            {counted && count > 1 ? (
               <span className="tabular-nums">
-                {item.done} / {item.total}
+                {Math.floor(item.done / unit)} / {count}
               </span>
             ) : null}
           </div>
