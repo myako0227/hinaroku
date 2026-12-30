@@ -22,8 +22,6 @@ import { getDb } from '@/lib/server-db'
 import { updateReservations } from '@/lib/update-reservations'
 
 // キーワード予約の画面の Server Action。
-// 本来は keywords/ 配下に置きたいが、権限設定 deny の Read(**/*key*) が src/app/keywords を誤ブロックするため
-// ここ(casts=キャスト名)に置く。
 
 /**
  * 文言・有効/停止・曜日・時間帯・重複録音の指定・対象局をまとめて保存する。
