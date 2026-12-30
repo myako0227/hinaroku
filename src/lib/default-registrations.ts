@@ -19,7 +19,7 @@ export const DEFAULT_KEYWORDS: readonly { keyword: string; preferKeyStation: boo
   [
     {
       keyword:
-        '日向坂, 潮紗理菜, 齊藤京子, 影山優佳, 加藤史帆, 佐々木久美, 佐々木美玲, 高瀬愛奈, 高本彩花, 東村芽依, 河田陽菜, 富田鈴花, 丹生明里, 濱岸ひより, 松田好花, 宮田愛萌, 渡邉美穂, 山口陽世, 森本茉莉',
+        '日向坂, 井口眞緒, 潮紗理菜, 齊藤京子, 影山優佳, 加藤史帆, 佐々木久美, 佐々木美玲, 高瀬愛奈, 高本彩花, 東村芽依, 河田陽菜, 富田鈴花, 丹生明里, 濱岸ひより, 松田好花, 宮田愛萌, 渡邉美穂, 山口陽世, 森本茉莉',
       preferKeyStation: true,
       stations: [
         'STV',
