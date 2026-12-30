@@ -6,11 +6,12 @@ import {
   hideCanceledRecordings,
   hideFailedReservations,
   hideRecordedHistory,
+  requestCancelDownload,
   restoreDownload,
   retryAllFailedDownloads,
   retryDownload,
 } from '@/lib/db'
-import { abortRunningDownload, ensureDownloadWorker } from '@/lib/download-worker'
+import { ensureQueueWorker } from '@/lib/queue-spawn'
 import { getDb } from '@/lib/server-db'
 
 export const dynamic = 'force-dynamic'
@@ -27,8 +28,14 @@ export async function POST(req: Request): Promise<Response> {
   const action = String(body.action ?? '')
   const id = Number(body.id)
   const db = getDb()
-  ensureDownloadWorker()
 
+  const response = handle(db, action, id)
+  // 再試行や戻した項目があれば、録音を始める。
+  await ensureQueueWorker(db)
+  return response
+}
+
+function handle(db: ReturnType<typeof getDb>, action: string, id: number): Response {
   switch (action) {
     case 'retry': {
       if (!Number.isFinite(id)) return Response.json({ ok: false, message: 'id が不正です。' }, { status: 400 })
@@ -38,10 +45,10 @@ export async function POST(req: Request): Promise<Response> {
       return Response.json({ ok: true, changed: retryAllFailedDownloads(db) })
     case 'cancel': {
       if (!Number.isFinite(id)) return Response.json({ ok: false, message: 'id が不正です。' }, { status: 400 })
-      // 待機中なら canceled にする。実行中ならワーカーの AbortController を中断（結果は canceled になる）。
+      // 待機中なら canceled にする。実行中なら録音しているプロセスに中断を頼む（結果は canceled になる）。
       const removed = cancelPendingDownload(db, id)
       if (removed > 0) return Response.json({ ok: true, canceled: 'pending' })
-      const aborted = abortRunningDownload(id)
+      const aborted = requestCancelDownload(db, id) > 0
       return Response.json({ ok: true, canceled: aborted ? 'running' : 'none' })
     }
     case 'restore': {

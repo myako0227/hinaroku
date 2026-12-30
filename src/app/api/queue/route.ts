@@ -1,6 +1,6 @@
 import { enqueueDownload, getPodcast, listActiveDownloads, listDownloadQueue } from '@/lib/db'
 import { queuedKeys, withoutQueued } from '@/lib/queue-dedupe'
-import { ensureDownloadWorker } from '@/lib/download-worker'
+import { ensureQueueWorker } from '@/lib/queue-spawn'
 import { isDownloadKind, type QueueItemView } from '@/lib/queue-types'
 import { queueHeading } from '@/lib/queue-view'
 import { getDb } from '@/lib/server-db'
@@ -8,12 +8,12 @@ import { getDb } from '@/lib/server-db'
 export const dynamic = 'force-dynamic'
 
 // ダウンロードキューの一覧取得（GET・/queue がポーリング）と追加（POST・各ページのフォームから）。
-// どちらもワーカーの起動を保証する（instrumentation が主経路だが、念のための遅延起動を兼ねる）。
+// どちらも、待ちがあるのに録音するプロセスが動いていなければ起動する。
 
 /** GET: キュー一覧（新しい順・最大300件）。payload は実行専用のため返さない。 */
 export async function GET(): Promise<Response> {
-  ensureDownloadWorker()
   const db = getDb()
+  void ensureQueueWorker(db)
   const items: QueueItemView[] = listDownloadQueue(db, 300).map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -63,6 +63,6 @@ export async function POST(req: Request): Promise<Response> {
     queuedKeys([next]).forEach((k) => queued.add(k))
     added++
   }
-  ensureDownloadWorker()
+  await ensureQueueWorker(db)
   return Response.json({ ok: true, added })
 }

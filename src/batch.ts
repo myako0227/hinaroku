@@ -8,6 +8,7 @@ import { logger } from './lib/logger'
 import { reserveMatches } from './lib/match-run'
 import { formatRecordingSummary, notify } from './lib/notify'
 import { recordDueReservations } from './lib/record-run'
+import { ensureQueueWorker } from './lib/queue-spawn'
 import { scheduleReservationTasks } from './lib/scheduler'
 import { verifySavedRecordings } from './lib/verify-saved'
 
@@ -27,6 +28,9 @@ async function main(): Promise<void> {
     areaFree: config.radiko.area_free,
     forceEpg: force,
   })
+
+  // 聴き逃し・ポッドキャストの録音待ちが中断していれば、再開する。
+  await ensureQueueWorker(db)
 
   await syncStationLimit(db)
 

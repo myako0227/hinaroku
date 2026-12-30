@@ -1,5 +1,4 @@
-// Next.js サーバ起動時に 1 回呼ばれるフック（next dev / next start）。ダウンロードキューの
-// 常駐ワーカーをここで起動する＝サーバを立ち上げるだけで、前回中断分の再開とキュー処理が始まる。
+// Next.js サーバ起動時に 1 回呼ばれるフック（next dev / next start）。
 // register は全ランタイムで呼ばれるため、Node 専用コード（better-sqlite3 等）は
 // NEXT_RUNTIME ガードの中で動的 import する（Next docs の推奨パターン）。
 export async function register(): Promise<void> {
@@ -30,17 +29,9 @@ export async function register(): Promise<void> {
       console.error('[hinaroku] 保存先フォルダを作れません:', error instanceof Error ? error.message : String(error))
     }
 
-    try {
-      const { ensureDownloadWorker } = await import('./lib/download-worker')
-      ensureDownloadWorker()
-    } catch (error) {
-      // ここで黙って失敗するとキューが「永遠に待機のまま」になり原因が追えないため、必ず痕跡を残す。
-      // （各キュー API の ensureDownloadWorker が遅延起動のフォールバックになる）
-      console.error(
-        '[hinaroku] DLキュー ワーカーの起動に失敗しました:',
-        error instanceof Error ? error.message : String(error),
-      )
-    }
+    // 前回の録音待ちが残っていれば、録音を再開する。
+    const { ensureQueueWorker } = await import('./lib/queue-spawn')
+    void ensureQueueWorker(getDb())
 
     // 定期実行（Windows タスク）を登録する。全利用者で同じ間隔にする。
     // 登録には数秒かかるため待たない（失敗しても UI は動き、次の起動で再び試す）。
@@ -58,5 +49,8 @@ export async function register(): Promise<void> {
         error instanceof Error ? error.message : String(error),
       )
     }
+
+    const { logger } = await import('./lib/logger')
+    logger.info('ひな録を起動しました。')
   }
 }

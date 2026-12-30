@@ -11,7 +11,7 @@ if (-not (Test-Path (Join-Path $Root '.next\BUILD_ID'))) {
 
 Use-LocalRuntime
 Write-Host "ひな録 を起動します。$Url"
-Write-Host 'このウィンドウを閉じると画面は使えなくなります（予約の録音は続きます）。'
+Write-Host 'このウィンドウを閉じると画面は使えなくなります（録音は続きます）。'
 
 # サーバーが応答したらブラウザを開く。
 $null = Start-Job -ArgumentList $Url, "$PSScriptRoot\common.ps1" -ScriptBlock {

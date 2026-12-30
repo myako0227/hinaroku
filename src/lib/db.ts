@@ -1266,7 +1266,7 @@ export function setOutputDir(db: DB, dir: string): void {
 
 // ─── ダウンロードキュー（サーバ側の永続キュー）──────────────────────
 // 手動 DL（らじる聴き逃し/ポッドキャスト）は、ブラウザではなく
-// この DB キュー＋常駐ワーカー（download-worker.ts）で処理する。ページ遷移・タブを閉じる・
+// この DB キュー＋別プロセスの処理（queue-worker.ts）で処理する。ページ遷移・タブを閉じる・
 // サーバ再起動でも消えず、running で中断された項目は次回ワーカー起動時に pending へ戻して再開する。
 
 export interface DownloadQueueRow {
@@ -1341,6 +1341,11 @@ export function finishDownload(db: DB, id: number, status: 'done' | 'error' | 'c
  * ワーカー起動時に 1 回呼ぶ＝クラッシュ/強制終了からの自動再開。戻した件数を返す。
  */
 export function resetInterruptedDownloads(db: DB): number {
+  // キャンセルを頼んだまま中断した項目は、再開せずにキャンセルにする。
+  db.prepare(
+    `UPDATE download_queue SET status = 'canceled', message = 'running', updated_at = datetime('now')
+     WHERE status = 'running' AND message = 'cancel'`,
+  ).run()
   return db
     .prepare(
       `UPDATE download_queue
@@ -1371,6 +1376,20 @@ export function listDownloadQueue(db: DB, limit = 300): DownloadQueueRow[] {
   return db
     .prepare(`SELECT ${QUEUE_COLS} FROM download_queue ORDER BY id DESC LIMIT ?`)
     .all(limit) as DownloadQueueRow[]
+}
+
+/** 実行中の項目のキャンセルを、録音しているプロセスに頼む。対象が実行中でなければ 0。 */
+export function requestCancelDownload(db: DB, id: number): number {
+  return db.prepare(`UPDATE download_queue SET message = 'cancel' WHERE id = ? AND status = 'running'`).run(id).changes
+}
+
+export function isCancelRequested(db: DB, id: number): boolean {
+  return !!db.prepare(`SELECT 1 FROM download_queue WHERE id = ? AND message = 'cancel'`).get(id)
+}
+
+/** 待機中か実行中の項目があるか。 */
+export function hasUnfinishedDownloads(db: DB): boolean {
+  return !!db.prepare(`SELECT 1 FROM download_queue WHERE status IN ('pending','running') LIMIT 1`).get()
 }
 
 /** 失敗した項目を再試行（error → pending）。対象が無ければ 0。 */

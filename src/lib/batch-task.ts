@@ -6,7 +6,6 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { BATCH_INTERVAL_MINUTES, BATCH_TASK_NAME, buildRegisterArgs, parseIsoDurationMinutes } from './batch-task-spec'
-import { logger } from './logger'
 import { isSameFolder, listScheduledTasks } from './scheduled-tasks'
 
 const execFileAsync = promisify(execFile)
@@ -25,5 +24,4 @@ export async function ensureBatchTask(): Promise<void> {
   // Next.js は起動ディレクトリ（プロジェクト直下）を cwd として動く前提（DB もこの相対パス）。
   const script = join(process.cwd(), 'scripts', 'install-task.ps1')
   await execFileAsync('powershell.exe', buildRegisterArgs(script), { timeout: PS_TIMEOUT_MS, windowsHide: true })
-  logger.info('定期実行タスクを登録しました', { intervalMinutes: BATCH_INTERVAL_MINUTES })
 }

@@ -1,5 +1,5 @@
 // ダウンロードキューの共有型（クライアント/サーバ両方から import する。Node 依存を置かないこと）。
-// キューの実体は SQLite の download_queue テーブル（db.ts）で、常駐ワーカー（download-worker.ts）が
+// キューの実体は SQLite の download_queue テーブル（db.ts）で、別プロセスの処理（queue-worker.ts）が
 // 1 件ずつ逐次処理する。ブラウザは /queue で進捗を見るだけ。
 
 /** ダウンロードの種類（= 実行ロジックの分岐キー。download-jobs.ts の executeDownloadJob と対応）。 */

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { addPodcast, deletePodcast, setRowOrder, updatePodcast } from '@/lib/db'
 import { getDb } from '@/lib/server-db'
 
-// 一括DLはサーバ側DLキュー（/api/queue → download-worker）へ移行。ここは登録/編集/削除のみ。
+// 一括DLはDLキュー（/api/queue → queue-worker）へ移行。ここは登録/編集/削除のみ。
 
 export async function addPodcastAction(formData: FormData): Promise<void> {
   const url = String(formData.get('url') ?? '')
