@@ -73,7 +73,9 @@ export default async function SettingsPage({
             {radikoError ? (
               <p className="text-sm text-alert">secrets.yaml を読めません: {radikoError}</p>
             ) : radikoResult === 'ok' && radikoMail ? (
-              <p className="text-sm text-emerald-700">会員確認が完了しました。正しい契約プランを選択して下さい。</p>
+              <p className="text-sm text-emerald-700">
+                会員確認が完了しました。正しい契約プランを選択して、保存を押してください。
+              </p>
             ) : radikoMail ? (
               <p className="text-sm text-emerald-700">会員確認済み</p>
             ) : null}
