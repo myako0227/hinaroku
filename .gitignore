@@ -94,7 +94,6 @@ skills-lock.json
 *secrets*.yml*
 /config*.yaml*
 /config*.yml*
-!/secrets.example.yaml
 !/config.example.yaml
 # 別の場所に置いた録音・ログ
 *.m4a
