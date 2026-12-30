@@ -9,6 +9,7 @@ describe('seedDefaultRegistrations', () => {
     expect(seedDefaultRegistrations(db)).toBe(true)
     expect(listKeywords(db).map((k) => k.keyword)).toEqual(DEFAULT_KEYWORDS.map((k) => k.keyword))
     expect(listKeywords(db).map((k) => k.stations)).toEqual(DEFAULT_KEYWORDS.map((k) => k.stations))
+    expect(listKeywords(db).every((k) => !k.enabled)).toBe(true)
     expect(listPodcasts(db).map((p) => p.url)).toEqual(DEFAULT_PODCASTS.map((p) => p.url))
 
     for (const keyword of listKeywords(db)) deleteKeyword(db, keyword.id)

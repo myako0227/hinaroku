@@ -8,12 +8,13 @@ import {
   listPodcasts,
   setKeywordStations,
   setSetting,
+  updateKeyword,
   type DB,
 } from './db'
 
 const SEEDED_KEY = 'defaults_seeded'
 
-/** 放送局は、エリアフリーで聴く全国の局を含む。聴けない局は、予約のときに除かれる。 */
+/** 利用者が内容を確かめてから使うように、停止中で登録する。放送局は、エリアフリーで聴く全国の局を含む。聴けない局は、予約のときに除かれる。 */
 export const DEFAULT_KEYWORDS: readonly { keyword: string; preferKeyStation: boolean; stations: readonly string[] }[] =
   [
     {
@@ -72,7 +73,9 @@ export function seedDefaultRegistrations(db: DB): boolean {
     setSetting(db, SEEDED_KEY, '1')
     if (listKeywords(db).length > 0 || listPodcasts(db).length > 0) return false
     for (const { keyword, preferKeyStation, stations } of DEFAULT_KEYWORDS) {
-      setKeywordStations(db, addKeyword(db, keyword, { preferKeyStation }).id, stations)
+      const { id } = addKeyword(db, keyword, { preferKeyStation })
+      setKeywordStations(db, id, stations)
+      updateKeyword(db, id, { enabled: false })
     }
     for (const { url, name } of DEFAULT_PODCASTS) addPodcast(db, url, name)
     return true

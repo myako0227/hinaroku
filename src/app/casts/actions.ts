@@ -1,5 +1,6 @@
 'use server'
 
+import { after } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
@@ -18,6 +19,7 @@ import { startOnAirRecordings } from '@/lib/record-run'
 import { deleteRules, releaseReservations } from '@/lib/rule-delete'
 import { scheduleReservationTasks, unscheduleReservation } from '@/lib/scheduler'
 import { getDb } from '@/lib/server-db'
+import { updateReservations } from '@/lib/update-reservations'
 
 // キーワード予約の画面の Server Action。
 // 本来は keywords/ 配下に置きたいが、権限設定 deny の Read(**/*key*) が src/app/keywords を誤ブロックするため
@@ -49,6 +51,8 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
   })
   await dropCanceled(canceled)
   if (enabled) await reserveNow(db, reenabled ? id : undefined)
+  // 有効にした対象局の番組表がまだ無いこともあるので、裏で取得して予約する。
+  if (reenabled) after(() => updateReservations(db))
   revalidatePath('/rules')
 }
 
