@@ -53,17 +53,17 @@ export function applyKeywordPriority(db: DB, programs: readonly Program[], optio
 
 /**
  * 番組群を有効キーワードで照合し、一致した放送前・放送中の番組を予約として登録する。
- * reviveKeywordId（いま登録したキーワード）に一致する予約は、取り消されていても予約中に戻す。
+ * reviveKeywordIds（いま登録・有効にしたキーワード）に一致する予約は、取り消されていても予約中に戻す。
  * 重複は upsertReservation（UNIQUE 制約）で防止。ネットワーク I/O を含まない純粋な DB 処理で、
  * `:memory:` DB を使って単体テストできる。
  */
 export function reserveMatches(
   db: DB,
   programs: readonly Program[],
-  options: { now?: Date; reviveKeywordId?: number } = {},
+  options: { now?: Date; reviveKeywordIds?: readonly number[] } = {},
 ): MatchRunResult {
   return db.transaction(() =>
-    reserveMatchesInTransaction(db, programs, localNowStamp(options.now), options.reviveKeywordId),
+    reserveMatchesInTransaction(db, programs, localNowStamp(options.now), new Set(options.reviveKeywordIds)),
   )()
 }
 
@@ -111,7 +111,7 @@ function reserveMatchesInTransaction(
   db: DB,
   programs: readonly Program[],
   now: string,
-  reviveKeywordId?: number,
+  reviveKeywordIds: ReadonlySet<number>,
 ): MatchRunResult {
   // 今の契約プランで聴けない地域の局は、予約しない。
   const available = stationFilter(db)
@@ -164,7 +164,7 @@ function reserveMatchesInTransaction(
       protectReservationFromStationUpdates(db, input)
     }
     // 後から行った操作（キーワードの登録）を優先する。
-    if (!inserted && matches.some((match) => match.keyword.id === reviveKeywordId)) reviveReservation(db, input)
+    if (!inserted && matches.some((match) => reviveKeywordIds.has(match.keyword.id))) reviveReservation(db, input)
     // 既存の予約も、紐づくキーワード（＝保存先フォルダ）だけは最優先の一致に合わせる。
     if (inserted) reservationsCreated++
     else retagReservationKeyword(db, input)

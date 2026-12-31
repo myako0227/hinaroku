@@ -6,10 +6,13 @@ import {
   saveRadikoCredentialsAction,
   setOutputDirAction,
   setRadikoPlanAction,
-  completeSetupAction,
+  skipAccountAction,
 } from '@/app/settings/actions'
+import { importInitialPresetsAction } from '@/app/_preset/actions'
+import { PresetSelect } from '@/app/_preset/PresetSelect'
 import { loadConfig, loadSecrets } from '@/lib/config'
 import { getOutputDir, getSavedRadikoPlan } from '@/lib/db'
+import { presetOptions } from '@/lib/preset'
 import { effectiveRadikoPlan, RADIKO_PLANS } from '@/lib/radiko-plan'
 import { getDb } from '@/lib/server-db'
 
@@ -19,6 +22,7 @@ export const dynamic = 'force-dynamic'
 const STEPS = [
   { id: 'output', label: '保存先', title: '録音の保存先' },
   { id: 'account', label: 'radiko 有料会員', title: 'radiko 有料会員の設定' },
+  { id: 'preset', label: 'プリセット', title: 'キーワードと番組の登録' },
 ] as const
 
 const OUTPUT_FORM_ID = 'start-output'
@@ -27,7 +31,7 @@ const OUTPUT_FORM_ID = 'start-output'
 export default async function StartPage({
   searchParams,
 }: {
-  searchParams: Promise<{ step?: string; radiko?: string }>
+  searchParams: Promise<{ step?: string; radiko?: string; preset?: string }>
 }) {
   const params = await searchParams
   const index = Math.max(
@@ -68,6 +72,7 @@ export default async function StartPage({
           <h1 className="page-title">{step.title}</h1>
           {step.id === 'output' ? <OutputStep /> : null}
           {step.id === 'account' ? <AccountStep result={params.radiko} /> : null}
+          {step.id === 'preset' ? <PresetStep failed={params.preset === 'error'} /> : null}
         </section>
       </div>
     </main>
@@ -135,7 +140,7 @@ function AccountStep({ result }: { result: string | undefined }) {
           />
           {/* 入力しなくても飛ばせるように、入力の確認はしない。 */}
           {hasAccount ? null : (
-            <button type="submit" formAction={completeSetupAction} formNoValidate className="btn btn-ghost">
+            <button type="submit" formAction={skipAccountAction} formNoValidate className="btn btn-ghost">
               スキップ
             </button>
           )}
@@ -154,9 +159,27 @@ function AccountStep({ result }: { result: string | undefined }) {
               ))}
             </select>
           </label>
-          <PendingButton label="保存して完了" pendingLabel="保存中…" className="btn btn-primary" />
+          <PendingButton label="次へ" pendingLabel="保存中…" className="btn btn-primary" />
         </form>
       ) : null}
     </div>
+  )
+}
+
+function PresetStep({ failed }: { failed: boolean }) {
+  return (
+    <form action={importInitialPresetsAction} className="card mt-5 space-y-4 p-5">
+      {failed ? (
+        <p className="text-sm text-alert">プリセットを読み込めませんでした。ファイルを確認してください。</p>
+      ) : null}
+      <PresetSelect label="キーワード予約" name="rulesPreset" fileName="rulesFile" options={presetOptions('rules')} />
+      <PresetSelect
+        label="ポッドキャスト"
+        name="podcastsPreset"
+        fileName="podcastsFile"
+        options={presetOptions('podcasts')}
+      />
+      <PendingButton label="完了" pendingLabel="登録中…" className="btn btn-primary" />
+    </form>
   )
 }

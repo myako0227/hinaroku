@@ -64,7 +64,7 @@ describe('deleteRules', () => {
     releaseReservations(db, [first.id], { cancel: true })
     updateKeyword(db, first.id, { keyword: '番組X', enabled: false })
     updateKeyword(db, first.id, { keyword: '番組X', enabled: true })
-    reserveMatches(db, listPrograms(db), { ...BEFORE, reviveKeywordId: first.id })
+    reserveMatches(db, listPrograms(db), { ...BEFORE, reviveKeywordIds: [first.id] })
     expect(listReservations(db).map((r) => r.status)).toEqual(['pending', 'pending'])
   })
 

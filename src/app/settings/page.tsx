@@ -7,6 +7,7 @@ import { loadConfig, loadSecrets } from '@/lib/config'
 import { getOutputDir, getSavedRadikoPlan } from '@/lib/db'
 import { getDb } from '@/lib/server-db'
 import { clearRadikoCredentialsAction, saveRadikoCredentialsAction, saveSettingsAction } from './actions'
+import { RestoreForm } from './RestoreForm'
 
 // SQLite を毎リクエスト読むため静的プリレンダリングしない
 export const dynamic = 'force-dynamic'
@@ -14,9 +15,9 @@ export const dynamic = 'force-dynamic'
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ radiko?: string; saved?: string }>
+  searchParams: Promise<{ radiko?: string; saved?: string; import?: string }>
 }) {
-  const { radiko: radikoResult, saved } = await searchParams
+  const { radiko: radikoResult, saved, import: imported } = await searchParams
   const db = getDb()
   let configOutputDir = ''
   try {
@@ -133,6 +134,25 @@ export default async function SettingsPage({
           </div>
         </section>
       </form>
+
+      {/* 上の「保存」とは別に、その場で保存・復元をする。 */}
+      <section id="transfer" className="mt-10 scroll-mt-4">
+        <h2 className="text-lg font-medium">キーワード予約とポッドキャストの設定内容の保存・復元</h2>
+        <div className="card mt-4 p-4">
+          {imported === 'ok' ? (
+            <p role="status" className="mb-3 text-sm text-emerald-700">
+              設定内容を復元しました。
+            </p>
+          ) : null}
+          {imported === 'error' ? (
+            <p className="mb-3 text-sm text-alert">復元できませんでした。ファイルを確認してください。</p>
+          ) : null}
+          <a href="/api/registrations" download className="btn btn-primary">
+            ファイルに設定内容を保存
+          </a>
+          <RestoreForm />
+        </div>
+      </section>
     </main>
   )
 }

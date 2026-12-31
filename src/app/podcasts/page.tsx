@@ -1,22 +1,30 @@
 import { PendingButton } from '@/app/_components/PendingButton'
 import Link from 'next/link'
+import { CheckedSave } from '@/app/_preset/CheckedSave'
+import { PresetResult } from '@/app/_preset/PresetResult'
+import { SelectAll } from '@/app/_components/SelectAll'
+import { DeletePodcasts } from './DeletePodcasts'
+import { SectionTabs } from '@/app/_components/SectionTabs'
 import { SortableList } from '@/app/_components/SortableList'
 import { listPodcasts } from '@/lib/db'
+import { presetOptions } from '@/lib/preset'
+import { HTTP_URL } from '@/lib/preset-format'
 import { getDb } from '@/lib/server-db'
-import { addPodcastAction, deletePodcastAction, reorderPodcastsAction, updatePodcastAction } from './actions'
+import { addPodcastAction, reorderPodcastsAction, updatePodcastAction } from './actions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function PodcastsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string; notice?: string }>
+  searchParams: Promise<{ edit?: string; notice?: string; preset?: string }>
 }) {
-  const { edit, notice } = await searchParams
+  const { edit, notice, preset } = await searchParams
   const podcasts = listPodcasts(getDb())
 
   return (
     <main className="w-full max-w-3xl px-5 py-10">
+      <SectionTabs group="podcasts" current="/podcasts" />
       <h1 className="page-title">ポッドキャスト</h1>
 
       <div className="card mt-5 p-4">
@@ -38,15 +46,29 @@ export default async function PodcastsPage({
         </form>
       </div>
 
+      <PresetResult kind="podcasts" result={preset} />
+
       {podcasts.length === 0 ? (
         <div className="empty-state mt-6">
           <p>まだ番組が登録されていません。</p>
         </div>
       ) : (
         <>
+          <div className="mt-6 flex flex-wrap items-start gap-x-3 gap-y-2">
+            <SelectAll name="podcastId" />
+            <DeletePodcasts />
+            <CheckedSave
+              kind="podcasts"
+              checkboxName="podcastId"
+              items={podcasts
+                .filter((p) => HTTP_URL.test(p.url))
+                .map((p) => ({ id: p.id, item: { url: p.url, name: p.name } }))}
+              presets={presetOptions('podcasts')}
+            />
+          </div>
           <SortableList
-            className="mt-6 space-y-2.5"
-            itemClassName="card flex items-center justify-between gap-3 p-4"
+            className="mt-3 space-y-2.5"
+            itemClassName="card flex items-center gap-3 p-4"
             onReorder={reorderPodcastsAction}
             items={podcasts.map((p) => ({
               id: p.id,
@@ -74,6 +96,13 @@ export default async function PodcastsPage({
                   </form>
                 ) : (
                   <>
+                    <input
+                      type="checkbox"
+                      name="podcastId"
+                      value={p.id}
+                      aria-label={`${p.name || p.url}を選択`}
+                      className="size-4 shrink-0 accent-accent"
+                    />
                     <Link href={`/podcasts/${p.id}`} className="min-w-0 flex-1 transition-colors hover:text-accent">
                       <span className="block truncate font-medium">{p.name || p.url}</span>
                       {p.name ? <span className="block truncate text-xs text-muted">{p.url}</span> : null}
@@ -81,12 +110,6 @@ export default async function PodcastsPage({
                     <Link href={`/podcasts?edit=${p.id}`} className="btn btn-ghost btn-xs shrink-0">
                       編集
                     </Link>
-                    <form action={deletePodcastAction}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button type="submit" className="btn btn-danger btn-xs shrink-0">
-                        削除
-                      </button>
-                    </form>
                   </>
                 ),
             }))}

@@ -13,12 +13,12 @@ export function DeleteRules() {
     const boxes = document.querySelectorAll<HTMLInputElement>('input[name="ruleId"]:checked')
     const checked = Array.from(boxes, (box) => box.value)
     setIds(checked)
-    setWarning(checked.length === 0 ? '削除するキーワードをチェックしてください。' : '')
+    setWarning(checked.length === 0 ? '対象のキーワードを選択してください。' : '')
     if (checked.length > 0) dialog.current?.showModal()
   }
 
   return (
-    <div className="mt-3">
+    <div>
       <button type="button" onClick={ask} className="btn btn-ghost btn-xs">
         選択したキーワードを削除
       </button>

@@ -15,8 +15,7 @@ import { getDb } from '@/lib/server-db'
 // SQLite を毎リクエスト読むため静的プリレンダリングしない
 export const dynamic = 'force-dynamic'
 
-// どちらの一覧も同じ高さ（最近の録音の 6 件分）でスクロールする。次の予約は 2 行、最近の録音は最大 4 行。
-const SCROLL_LIST = 'mt-2 max-h-[36rem] overflow-y-auto'
+// 次の予約は 2 行、最近の録音は最大 4 行で、行の高さをそろえる。
 const ROW = 'flex gap-4 overflow-hidden border-t border-line py-3'
 const UPCOMING_ROW = `${ROW} h-16`
 const RECENT_ROW = `${ROW} h-24 justify-between`
@@ -129,7 +128,7 @@ export default function HomePage() {
               </div>
             </div>
           ) : (
-            <ul className={`${SCROLL_LIST} pr-3`} tabIndex={0} aria-label="次の予約">
+            <ul className="mt-2" aria-label="次の予約">
               {upcoming.map((r) => (
                 <li key={r.id} className={`${UPCOMING_ROW} items-center`}>
                   <p className="min-w-0 flex-1">
@@ -172,7 +171,7 @@ export default function HomePage() {
             </>
           ) : (
             <CopyRecordings formId="copy-recent" heading={<h2 className="font-bold">最近の録音</h2>}>
-              <ul className={SCROLL_LIST} tabIndex={0} aria-label="最近の録音">
+              <ul className="mt-2" aria-label="最近の録音">
                 {recent.map(({ failed, download, saved }) =>
                   download ? (
                     <li key={`download-${download.id}`} className={RECENT_ROW}>

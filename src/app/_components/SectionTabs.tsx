@@ -1,6 +1,14 @@
 import Link from 'next/link'
 
 const GROUPS = {
+  rules: [
+    { href: '/rules', label: 'キーワード予約' },
+    { href: '/rules/preset', label: 'プリセット' },
+  ],
+  podcasts: [
+    { href: '/podcasts', label: 'ポッドキャスト' },
+    { href: '/podcasts/preset', label: 'プリセット' },
+  ],
   records: [
     { href: '/reservations', label: '予約' },
     { href: '/queue', label: '録音履歴' },

@@ -22,9 +22,9 @@ export async function updatePodcastAction(formData: FormData): Promise<void> {
   redirect(ok ? '/podcasts' : `/podcasts?edit=${id}&notice=duplicate`)
 }
 
-export async function deletePodcastAction(formData: FormData): Promise<void> {
-  const id = Number(formData.get('id'))
-  if (Number.isFinite(id)) deletePodcast(getDb(), id)
+/** チェックした番組を登録から削除する。 */
+export async function deletePodcastsAction(formData: FormData): Promise<void> {
+  for (const id of formData.getAll('id').map(Number).filter(Number.isInteger)) deletePodcast(getDb(), id)
   revalidatePath('/podcasts')
 }
 

@@ -78,7 +78,7 @@ export async function registerKeywordAction(formData: FormData): Promise<void> {
   if (days.length > 0 || startTime || endTime) setKeywordSchedule(db, kw.id, { days, startTime, endTime })
   // 番組表が無いか古い局を先に取得して、登録直後に予約されるようにする（失敗分は次回の定期実行で取得）。
   await fetchForPreview(stations, formData.get('preferKeyStation') === '1')
-  reserveMatches(db, listPrograms(db), { reviveKeywordId: kw.id })
+  reserveMatches(db, listPrograms(db), { reviveKeywordIds: [kw.id] })
   // 予約の単発タスクを登録（radiko は終了の 2 分後に保存）。
   // Windows のタスク登録は数秒かかるので、画面を返した後に行う。
   after(() => scheduleReservationTasks(db))

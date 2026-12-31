@@ -19,6 +19,7 @@ import { startOnAirRecordings } from '@/lib/record-run'
 import { deleteRules, releaseReservations } from '@/lib/rule-delete'
 import { scheduleReservationTasks, unscheduleReservation } from '@/lib/scheduler'
 import { getDb } from '@/lib/server-db'
+import { mergeStations } from '@/lib/station-selection'
 import { updateReservations } from '@/lib/update-reservations'
 
 // キーワード予約の画面の Server Action。
@@ -41,7 +42,8 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
   const canceled = enabled ? [] : releaseReservations(db, [id], { cancel: formData.get('cancel') === '1' })
   updateKeyword(db, id, { keyword, enabled, preferKeyStation: formData.get('preferKeyStation') === '1' })
   if (keyword !== before.keyword) renameReservationKeyword(db, before.keyword, keyword)
-  setKeywordStations(db, id, formData.getAll('station').map(String))
+  const list = (name: string): string[] => formData.getAll(name).map(String)
+  setKeywordStations(db, id, mergeStations(before.stations, list('shownStation'), list('station')))
   setKeywordSchedule(db, id, {
     days: formData.getAll('day').map(Number),
     startTime: String(formData.get('startTime') ?? ''),
@@ -56,7 +58,7 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
 
 /** 取得済みの番組表から予約する。reviveKeywordId に一致する取り消し済みの予約は戻す。 */
 async function reserveNow(db: DB, reviveKeywordId?: number): Promise<void> {
-  reserveMatches(db, listPrograms(db), { reviveKeywordId })
+  reserveMatches(db, listPrograms(db), { reviveKeywordIds: reviveKeywordId ? [reviveKeywordId] : [] })
   await scheduleReservationTasks(db)
   await startOnAirRecordings(db)
   for (const path of ['/', '/reservations', '/queue', '/guide', '/search']) revalidatePath(path)

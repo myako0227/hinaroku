@@ -9,7 +9,6 @@ import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { loadSecrets, saveRadikoCredentials } from '@/lib/config'
 import { setOutputDir, setSavedRadikoPlan, getSavedRadikoPlan } from '@/lib/db'
-import { markSetupCompleted } from '@/lib/initial-state'
 import { pickFolder } from '@/lib/folder-picker'
 import { logger } from '@/lib/logger'
 import { getDb } from '@/lib/server-db'
@@ -69,11 +68,9 @@ export async function saveSettingsAction(formData: FormData): Promise<void> {
   redirect(`/settings?saved=1${result ? `&radiko=${result}` : ''}`)
 }
 
-/** 初期設定ウィザードの最後の手順をスキップして終える。 */
-export async function completeSetupAction(): Promise<void> {
-  markSetupCompleted(getDb())
-  revalidatePath('/')
-  redirect('/settings')
+/** 初期設定の radiko 有料会員の手順を飛ばす。 */
+export async function skipAccountAction(): Promise<void> {
+  redirect('/start?step=preset')
 }
 
 export async function setRadikoPlanAction(formData: FormData): Promise<void> {
@@ -84,10 +81,7 @@ export async function setRadikoPlanAction(formData: FormData): Promise<void> {
   updateReservationsLater()
   revalidatePath('/settings')
   revalidatePath('/guide')
-  if (formData.get('from') === 'initial') {
-    markSetupCompleted(getDb())
-    redirect('/settings')
-  }
+  if (formData.get('from') === 'initial') redirect('/start?step=preset')
 }
 
 /** radiko 有料会員の認証情報を保存する（secrets.yaml）。パスワード欄が空なら保存済みを残す。 */
@@ -97,10 +91,8 @@ export async function saveRadikoCredentialsAction(formData: FormData): Promise<v
   const result = await saveCheckedCredentials(mail.trim(), password)
   revalidatePath('/settings')
   revalidatePath('/guide')
-  // 初期設定で確認できたら設定画面へ移る。できなければ、初期設定に残して直せるようにする。
-  if (formData.get('from') === 'initial' && result === 'ok') markSetupCompleted(getDb())
-  const back = formData.get('from') === 'initial' && result !== 'ok' ? '/start?step=account&' : '/settings?'
-  redirect(`${back}radiko=${result}`)
+  // 初期設定では、この手順に残る。確認できたら、続けて契約プランを選ぶ。
+  redirect(`${formData.get('from') === 'initial' ? '/start?step=account&' : '/settings?'}radiko=${result}`)
 }
 
 /** ログインできたときだけ認証情報を保存し、エリアフリーの有無をプランに反映する。 */

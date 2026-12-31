@@ -13,13 +13,6 @@ export async function register(): Promise<void> {
     const { getDb } = await import('./lib/server-db')
     void syncStationLimit(getDb())
 
-    // 初めての起動では、初期のキーワードとポッドキャストを登録して、番組表の取得と予約まで行う（待たない）。
-    const { seedDefaultRegistrations } = await import('./lib/default-registrations')
-    if (seedDefaultRegistrations(getDb())) {
-      const { updateReservations } = await import('./lib/update-reservations')
-      void updateReservations(getDb())
-    }
-
     // 初めて使うときに、保存先の初期値（このアプリの recordings）を作っておく。
     try {
       const { loadConfig } = await import('./lib/config')

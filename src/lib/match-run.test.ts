@@ -256,7 +256,7 @@ describe('キーワードを登録し直したとき', () => {
     cancelReservation(db, listReservations(db)[0].id)
     reserveMatches(db, target, BEFORE)
     expect(listReservations(db)[0].status).toBe('canceled')
-    reserveMatches(db, target, { ...BEFORE, reviveKeywordId: keyword.id })
+    reserveMatches(db, target, { ...BEFORE, reviveKeywordIds: [keyword.id] })
     expect(listReservations(db)[0].status).toBe('pending')
     db.close()
   })
