@@ -26,6 +26,50 @@ export function normalizeForMatch(input: string): string {
     .trim()
 }
 
+/** 配信元の文章で使われる名前の文字参照。ここに無い名前はそのまま残す。 */
+const NAMED_REFS: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  hellip: '…',
+  ldquo: '“',
+  rdquo: '”',
+  lsquo: '‘',
+  rsquo: '’',
+  laquo: '«',
+  raquo: '»',
+  ndash: '–',
+  mdash: '—',
+  middot: '·',
+  bull: '•',
+  times: '×',
+  divide: '÷',
+  plusmn: '±',
+  deg: '°',
+  yen: '¥',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  larr: '←',
+  uarr: '↑',
+  rarr: '→',
+  darr: '↓',
+  hearts: '♥',
+}
+
+/** 文字参照（&#43; / &#x2B; / &hellip; など）を元の文字に戻す。読めないものはそのまま残す。 */
+export function decodeCharRefs(input: string): string {
+  return input.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (ref, body: string) => {
+    if (body[0] !== '#') return Object.hasOwn(NAMED_REFS, body) ? NAMED_REFS[body] : ref
+    const hex = body[1] === 'x' || body[1] === 'X'
+    const code = Number.parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10)
+    return code <= 0x10ffff ? String.fromCodePoint(code) : ref
+  })
+}
+
 /**
  * HTML 断片（radiko の info 等）をプレーンテキストにする。
  * エンティティを復元してからタグを除去するため、パーサでデコード済み・未デコードの
@@ -33,14 +77,7 @@ export function normalizeForMatch(input: string): string {
  */
 export function htmlToText(input: string): string {
   if (!input) return ''
-  const decoded = input
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
+  const decoded = decodeCharRefs(input)
   const stripped = decoded.replace(/<br\s*\/?\s*>/gi, '\n').replace(/<[^>]+>/g, '')
   return stripped
     .replace(/[ \t]+/g, ' ')

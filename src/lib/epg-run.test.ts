@@ -184,3 +184,76 @@ describe('定期取得の対象局', () => {
     expect(await run([[]], false)).toEqual(['TBS'])
   })
 })
+
+describe('30 日プランの過去分の取得', () => {
+  const now = new Date('2099-09-27T12:00:00+09:00')
+  const day = 86_400_000
+  const setup = () => {
+    const db = openDb(':memory:')
+    const weekly = vi.spyOn(radiko, 'fetchWeeklyPrograms').mockResolvedValue([])
+    const daily = vi.spyOn(radiko, 'fetchDatePrograms').mockResolvedValue([])
+    weekly.mockClear()
+    daily.mockClear()
+    const run = (at: Date, pastDays = 30, includePast = true) =>
+      fetchStaleRadikoStations(db, makeConfig([]), ['TBS'], { now: at, areaFree: false, includePast, pastDays })
+    return { db, daily, run }
+  }
+
+  it('週間番組表より前の日を 30 日前まで取得する', async () => {
+    const { daily, run } = setup()
+    expect(await run(now)).toBe(0)
+    const dates = daily.mock.calls.map((c) => c[1])
+    expect(dates).toHaveLength(24)
+    expect(dates[0]).toBe('20990828')
+    expect(dates.at(-1)).toBe('20990920')
+  })
+
+  it('一度そろえた局は取り直さず、7 日を超えて空いたら取り直す', async () => {
+    const { daily, run } = setup()
+    await run(now)
+    daily.mockClear()
+    await run(new Date(now.getTime() + 2 * day))
+    await run(new Date(now.getTime() + 8 * day))
+    expect(daily).not.toHaveBeenCalled()
+    await run(new Date(now.getTime() + 20 * day))
+    expect(daily).toHaveBeenCalledTimes(24)
+  })
+
+  it('7 日プランと、過去分を求めない取得では取らない', async () => {
+    const { daily, run } = setup()
+    await run(now, 7)
+    await run(new Date(now.getTime() + 2 * day), 30, false)
+    expect(daily).not.toHaveBeenCalled()
+  })
+
+  it('週間番組表を取得したばかりの局でも、過去分がなければ取得する', async () => {
+    const { daily, run } = setup()
+    await run(now, 7)
+    await run(now)
+    expect(daily).toHaveBeenCalledTimes(24)
+  })
+
+  it('失敗した局は数えて、次の取得で取り直す', async () => {
+    const { daily, run } = setup()
+    daily.mockRejectedValueOnce(new Error('失敗'))
+    expect(await run(now)).toBe(1)
+    daily.mockClear()
+    expect(await run(now)).toBe(0)
+    expect(daily).toHaveBeenCalledTimes(24)
+  })
+
+  it('30 日プランは 30 日分を残し、7 日プランに変わると消して、戻したら取り直す', async () => {
+    const { db, daily, run } = setup()
+    await run(now)
+    const old = { source: 'radiko' as const, stationId: 'TBS', stationName: 'TBS', areaId: '', programId: 'old' }
+    const rest = { title: '古い回', durationSec: 3600, performersText: '', description: '', info: '', performers: [] }
+    upsertPrograms(db, [{ ...old, ...rest, ft: '20990901100000', to: '20990901110000' }])
+    await refreshEpg(db, makeConfig([]), { now, areaFree: false, pastDays: 30 })
+    expect(listPrograms(db)).toHaveLength(1)
+    await refreshEpg(db, makeConfig([]), { now, areaFree: false, pastDays: 7 })
+    expect(listPrograms(db)).toHaveLength(0)
+    daily.mockClear()
+    await run(now)
+    expect(daily).toHaveBeenCalledTimes(24)
+  })
+})

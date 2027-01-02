@@ -128,3 +128,20 @@ describe('buildStationAreaMap', () => {
     expect(map.get('FMT')).toBe('JP13')
   })
 })
+
+describe('数値文字参照', () => {
+  it('局名・番組名・出演者・説明・詳細・タグの &#43; を + に戻す', () => {
+    const xml = `<radiko><stations><station id="X"><name>A&#43;</name><progs><prog ft="1" to="2" dur="1" id="1">
+<title>&#43;Smile</title><pfm>&#x2B;pfm</pfm><desc>&#43;desc</desc><info>&amp;#43;info</info>
+<tag><item><name>&#43;tag</name></item></tag></prog></progs></station></stations></radiko>`
+
+    expect(parseWeeklyPrograms(xml)[0]).toMatchObject({
+      stationName: 'A+',
+      title: '+Smile',
+      performersText: '+pfm',
+      description: '+desc',
+      info: '+info',
+      performers: ['+tag'],
+    })
+  })
+})

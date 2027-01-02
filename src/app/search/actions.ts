@@ -34,19 +34,19 @@ export async function searchAgainAction(formData: FormData): Promise<void> {
     }
   }
   if (toSetup) {
-    const failed = await fetchForPreview(
-      formData.getAll('station').map(String),
-      formData.get('preferKeyStation') === '1',
-    )
+    const stations = formData.getAll('station').map(String)
+    // 局を選んでいれば、30 日プランの過去分もその局だけ取得する。
+    const failed = await fetchForPreview(stations, formData.get('preferKeyStation') === '1', stations.length > 0)
     if (failed) params.set('notice', 'fetch-failed')
   }
   redirect(`/${toSetup ? 'setup' : 'search'}?${params}`)
 }
 
 /** 番組表が無いか古い局を取得する（選んだ局が無ければ聴ける全局）。取得できないものがあれば true。 */
-async function fetchForPreview(stations: string[], preferKeyStation: boolean): Promise<boolean> {
+async function fetchForPreview(stations: string[], preferKeyStation: boolean, includePast = false): Promise<boolean> {
   try {
-    return (await fetchStaleRadikoStations(getDb(), loadConfig(), stations, { preferKeyStation })) > 0
+    const opts = { preferKeyStation, includePast }
+    return (await fetchStaleRadikoStations(getDb(), loadConfig(), stations, opts)) > 0
   } catch (error) {
     logger.warn('番組表の取得に失敗', error instanceof Error ? error.message : String(error))
     return true
@@ -153,8 +153,8 @@ export async function cancelSearchRowAction(formData: FormData): Promise<string>
 /** 聴ける全局のうち、番組表が無いか古い局を取得する（番組検索用）。 */
 export async function refreshEpgAction(): Promise<void> {
   const db = getDb()
-  // 24 時間以内に取得した局は、取り直さない。
-  await fetchForPreview([], false)
+  // 24 時間以内に取得した局は、取り直さない。30 日プランは、足りない過去分もここで取得する。
+  await fetchForPreview([], false, true)
   reserveMatches(db, listPrograms(db))
   // Windows のタスク登録は数秒かかるので、画面を返した後に行う。
   after(() => scheduleReservationTasks(db))

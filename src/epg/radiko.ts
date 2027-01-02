@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser'
 import type { Program, Station } from '../lib/types'
-import { htmlToText } from '../lib/text'
+import { decodeCharRefs, htmlToText } from '../lib/text'
 
 // radiko 番組表は認証不要の公開 API（XML）。録音は別ツールに委譲するためここでは扱わない。
 const STATION_LIST_URL = 'https://radiko.jp/v3/station/region/full.xml'
@@ -23,7 +23,8 @@ function asArray(value: unknown): XmlNode[] {
 
 function str(node: XmlNode, key: string): string {
   const value = node[key]
-  return value == null ? '' : String(value)
+  // パーサは &#43; のような数値の文字参照を戻さないので、ここで戻す。
+  return value == null ? '' : decodeCharRefs(String(value))
 }
 
 async function fetchText(url: string): Promise<string> {

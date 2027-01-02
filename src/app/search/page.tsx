@@ -4,6 +4,9 @@ import { refreshEpgAction } from './actions'
 import { ReservationStatusProvider } from './ReservationStatuses'
 import { reservationStatuses } from '@/lib/reservation-statuses'
 import { getDb } from '@/lib/server-db'
+import { loadConfig } from '@/lib/config'
+import { logger } from '@/lib/logger'
+import { fetchPastForSearch } from '@/lib/search-guide'
 import { KeywordPreview, previewQuery, type PreviewParams } from './KeywordPreview'
 
 // SQLite を毎リクエスト読むため静的プリレンダリングしない
@@ -13,6 +16,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const params = await searchParams
   const q = previewQuery(params)
   const db = getDb()
+  if (q) {
+    const stations = [params.station ?? []].flat().filter(Boolean)
+    try {
+      await fetchPastForSearch(db, loadConfig(), q, stations)
+    } catch (error) {
+      // 取得できなくても、保存済みの番組表で検索する。
+      logger.warn('過去の番組表の取得に失敗', error instanceof Error ? error.message : String(error))
+    }
+  }
   const epgEmpty = !db.prepare("SELECT 1 FROM programs WHERE source = 'radiko' LIMIT 1").get()
 
   return (

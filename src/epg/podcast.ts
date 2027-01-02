@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser'
 import type { PodcastFeed, Program } from '../lib/types'
-import { htmlToText } from '../lib/text'
+import { decodeCharRefs, htmlToText } from '../lib/text'
 
 // ポッドキャストの RSS 2.0 / Atom フィードを取得し、共通の Program[] に落とす。
 // radiko/NHK と違い認証・ライブキャプチャは不要で、enclosure(音声直リンク)を後段(downloader)が直接 DL する。
@@ -36,7 +36,12 @@ function pickText(value: unknown): string {
 
 function attr(value: unknown, name: string): string {
   const v = asRecord(value)[name]
-  return v == null ? '' : String(v)
+  return v == null ? '' : decodeCharRefs(String(v))
+}
+
+/** 画面に出す文字列。パーサが戻さない文字参照を戻す（guid など識別に使う値は、変えないために使わない）。 */
+function displayText(value: unknown): string {
+  return decodeCharRefs(pickText(value))
 }
 
 /**
@@ -109,8 +114,8 @@ function rssItemToProgram(item: Node, feedId: string, stationName: string): Prog
     ft: pubDateToStamp(pickText(item.pubDate)),
     to: '',
     durationSec: parseItunesDuration(pickText(item['itunes:duration'])),
-    title: pickText(item.title),
-    performersText: pickText(item['itunes:author']) || pickText(item['dc:creator']),
+    title: displayText(item.title),
+    performersText: displayText(item['itunes:author']) || displayText(item['dc:creator']),
     description: htmlToText(pickText(item.description)),
     info: htmlToText(pickText(item['content:encoded'])),
     performers: [],
@@ -137,8 +142,8 @@ function atomEntryToProgram(entry: Node, feedId: string, stationName: string): P
     ft: pubDateToStamp(published),
     to: '',
     durationSec: parseItunesDuration(pickText(entry['itunes:duration'])),
-    title: pickText(entry.title),
-    performersText: pickText(asRecord(entry.author).name),
+    title: displayText(entry.title),
+    performersText: displayText(asRecord(entry.author).name),
     description: htmlToText(pickText(entry.summary)),
     info: htmlToText(pickText(entry.content)),
     performers: [],
@@ -157,13 +162,13 @@ export function parsePodcastFeed(xmlText: string, feed: PodcastFeed): Program[] 
   const rss = asRecord(root.rss)
   if (rss.channel != null) {
     const channel = asRecord(asArray(rss.channel)[0])
-    const stationName = feed.name || pickText(channel.title) || feedId
+    const stationName = feed.name || displayText(channel.title) || feedId
     return asArray(channel.item).map((item) => rssItemToProgram(asRecord(item), feedId, stationName))
   }
 
   const atom = asRecord(root.feed)
   if (atom.entry != null || atom.title != null) {
-    const stationName = feed.name || pickText(atom.title) || feedId
+    const stationName = feed.name || displayText(atom.title) || feedId
     return asArray(atom.entry).map((entry) => atomEntryToProgram(asRecord(entry), feedId, stationName))
   }
 

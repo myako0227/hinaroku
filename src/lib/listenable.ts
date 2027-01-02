@@ -3,16 +3,26 @@ import { logger } from './logger'
 import { fetchAreaStations, fetchHomeAreaId, fetchStations } from '../epg/radiko'
 import { loadSecrets } from './config'
 import { getSavedRadikoPlan, type DB } from './db'
-import { effectiveRadikoPlan, planHasAreaFree } from './radiko-plan'
+import { effectiveRadikoPlan, planHasAreaFree, planPastDays, type RadikoPlan } from './radiko-plan'
 
-/** 契約プランがエリアフリーを含むか。認証情報を読めないときは無しとして扱う。 */
-export function hasAreaFreePlan(db: DB): boolean {
+/** 今の契約プラン。認証情報を読めないときは無料として扱う。 */
+function currentPlan(db: DB): RadikoPlan {
   try {
     const { mail, password } = loadSecrets().radiko
-    return planHasAreaFree(effectiveRadikoPlan(getSavedRadikoPlan(db), Boolean(mail && password)))
+    return effectiveRadikoPlan(getSavedRadikoPlan(db), Boolean(mail && password))
   } catch {
-    return false
+    return 'free'
   }
+}
+
+/** 契約プランがエリアフリーを含むか。 */
+export function hasAreaFreePlan(db: DB): boolean {
+  return planHasAreaFree(currentPlan(db))
+}
+
+/** 今の契約プランでタイムフリーを遡れる日数。 */
+export function timefreePastDays(db: DB): number {
+  return planPastDays(currentPlan(db))
 }
 
 /**

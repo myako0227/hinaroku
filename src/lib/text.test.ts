@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToText, normalizeForMatch } from './text'
+import { decodeCharRefs, htmlToText, normalizeForMatch } from './text'
 
 describe('normalizeForMatch', () => {
   it('NFKC で全角→半角、英字は小文字化する', () => {
@@ -36,5 +36,19 @@ describe('htmlToText', () => {
   })
   it('<br> は改行にする', () => {
     expect(htmlToText('l1<br>l2')).toBe('l1\nl2')
+  })
+})
+
+describe('decodeCharRefs', () => {
+  it('10 進と 16 進の数値文字参照を元の文字に戻し、範囲外はそのままにする', () => {
+    expect(decodeCharRefs('&#43;Smile &#x2B; &#X1F600; &#99999999;')).toBe('+Smile + 😀 &#99999999;')
+  })
+
+  it('名前の文字参照を戻し、知らない名前と二重の符号化は 1 段だけにする', () => {
+    expect(decodeCharRefs('&ldquo;2&times;2&rdquo;&hellip; &unknown; &constructor; &amp;lt;')).toBe('“2×2”… &unknown; &constructor; &lt;')
+  })
+
+  it('htmlToText でも数値文字参照を戻す', () => {
+    expect(htmlToText('MUSIC&#43;1 it&#39;s')).toBe("MUSIC+1 it's")
   })
 })

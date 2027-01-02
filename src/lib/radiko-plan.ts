@@ -29,6 +29,11 @@ export function planHasAreaFree(plan: RadikoPlan): boolean {
   return find(plan).areaFree
 }
 
+/** タイムフリーで遡れる日数。 */
+export function planPastDays(plan: RadikoPlan): number {
+  return find(plan).days
+}
+
 /** その局を保存できる過去の日数。null はこのプランでは保存できない（地域外）。 */
 export function savablePastDays(plan: RadikoPlan, inHomeArea: boolean): number | null {
   const { areaFree, days } = find(plan)

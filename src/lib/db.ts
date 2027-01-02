@@ -220,6 +220,8 @@ function migrate(db: DB): void {
   addClaimedAtColumn(db)
   db.exec('CREATE TABLE IF NOT EXISTS station_failures (station_id TEXT PRIMARY KEY, failed_at INTEGER NOT NULL)')
   db.exec('CREATE TABLE IF NOT EXISTS station_fetches (station_id TEXT PRIMARY KEY, fetched_at INTEGER NOT NULL)')
+  // covered_at: 30 日プランの過去分が途切れずにそろっていると確認できた日時。
+  db.exec('CREATE TABLE IF NOT EXISTS station_history (station_id TEXT PRIMARY KEY, covered_at INTEGER NOT NULL)')
   db.exec(`CREATE TABLE IF NOT EXISTS guide_checks (
     station_id TEXT NOT NULL,
     date       TEXT NOT NULL,
@@ -1021,6 +1023,25 @@ export function hideFailedReservations(db: DB): number {
 /** 消した予約を、もう一度一覧に出す。 */
 export function showReservation(db: DB, id: number): void {
   db.prepare('UPDATE reservations SET hidden = 0 WHERE id = ?').run(id)
+}
+
+/** 局の過去分の番組表がそろっていた日時（ミリ秒）。そろえていなければ 0。 */
+export function getHistoryCoveredAt(db: DB, stationId: string): number {
+  const row = db.prepare('SELECT covered_at FROM station_history WHERE station_id = ?').get(stationId) as
+    { covered_at: number } | undefined
+  return row?.covered_at ?? 0
+}
+
+export function recordHistoryCovered(db: DB, stationId: string, now: Date): void {
+  db.prepare(
+    `INSERT INTO station_history (station_id, covered_at) VALUES (?, ?)
+     ON CONFLICT(station_id) DO UPDATE SET covered_at = excluded.covered_at`,
+  ).run(stationId, now.getTime())
+}
+
+/** 過去分を消したあとは、次に必要になったら取り直す。 */
+export function clearHistoryCoverage(db: DB): void {
+  db.prepare('DELETE FROM station_history').run()
 }
 
 /** 局の 1 週間分の番組表を最後に取得した日時（ミリ秒）。未取得は 0。 */

@@ -194,3 +194,16 @@ describe('parsePodcastFeed — Atom 日付フォールバック', () => {
     expect(parsePodcastFeed(xml, feed)[0].ft).toBe(localStamp('2026-07-02T00:00:00Z'))
   })
 })
+
+describe('数値文字参照', () => {
+  it('番組名・回の題名・音声 URL の数値文字参照を元に戻す', () => {
+    const xml = `<rss><channel><title>A&#43;</title><item><title>&#43;Smile</title>
+<enclosure url="https://example.com/a.mp3?x=1&#38;y=2" type="audio/mpeg"/></item></channel></rss>`
+
+    expect(parsePodcastFeed(xml, feed)[0]).toMatchObject({
+      stationName: 'A+',
+      title: '+Smile',
+      url: 'https://example.com/a.mp3?x=1&y=2',
+    })
+  })
+})

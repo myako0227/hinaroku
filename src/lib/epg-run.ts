@@ -1,18 +1,22 @@
-import { buildStationAreaMap, fetchStations, fetchWeeklyPrograms } from '../epg/radiko'
+import { buildStationAreaMap, fetchDatePrograms, fetchStations, fetchWeeklyPrograms } from '../epg/radiko'
 import type { Config } from './config'
 import {
+  clearHistoryCoverage,
+  getHistoryCoveredAt,
   getStationFailedAt,
   getStationFetchedAt,
   listEnabledKeywords,
   prunePrograms,
   recordEpgFetch,
+  recordHistoryCovered,
   recordStationFailure,
   recordStationFetch,
   upsertPrograms,
   setKeyStationIds,
   type DB,
 } from './db'
-import { hasAreaFreePlan, listenableStationIds } from './listenable'
+import { guideDates } from './guide'
+import { hasAreaFreePlan, listenableStationIds, timefreePastDays } from './listenable'
 import { logger } from './logger'
 import type { Program } from './types'
 import { isKantoArea } from './program-station-policy'
@@ -22,8 +26,10 @@ import { isKantoArea } from './program-station-policy'
 
 /** EPG を再取得する最小間隔（時間）。前回成功からこの時間内なら取得をスキップ＝実質1日1回。 */
 export const EPG_MIN_INTERVAL_HOURS = 24
-/** programs テーブルに残す過去日数（radiko タイムフリー窓=約7日＋余裕）。これより古い開始時刻の回は掃除する。 */
-export const PROGRAM_RETENTION_DAYS = 8
+/** 週間番組表に含まれる過去の日数。これより前は 1 日ずつ取得する。 */
+const WEEKLY_PAST_DAYS = 7
+/** タイムフリーで遡れる日数より、余分に番組表を残す日数。 */
+const RETENTION_MARGIN_DAYS = 1
 /** 1 ソースぶんの取得結果。 */
 export interface EpgSourceResult {
   /** 実際に取得しに行ったか（false＝24h 以内に取得済みでスキップ） */
@@ -109,6 +115,27 @@ async function loadAreaMap(
   }
 }
 
+/** 過去分が途切れずに残っているか。週間番組表の範囲を超えて間が空くと、抜けた日ができる。 */
+function hasPastCoverage(db: DB, stationId: string, now: Date): boolean {
+  return now.getTime() - getHistoryCoveredAt(db, stationId) <= WEEKLY_PAST_DAYS * 86_400_000
+}
+
+/** 週間番組表より前の日の番組表を取得して保存する。1 日でも失敗したら例外にして、そろったことにしない。 */
+async function fetchPastPrograms(
+  db: DB,
+  stationId: string,
+  areaId: string,
+  pastDays: number,
+  now: Date,
+): Promise<void> {
+  const programs: Program[] = []
+  for (const date of guideDates(now, pastDays).slice(0, pastDays - WEEKLY_PAST_DAYS + 1)) {
+    programs.push(...(await fetchDatePrograms(stationId, date, areaId)))
+  }
+  upsertPrograms(db, programs)
+  recordHistoryCovered(db, stationId, now)
+}
+
 /** 取得できた局の今日以降の番組を置き換え、局ごとの取得日時を残す。時刻が変わった番組の古い情報を残さない。 */
 function replaceStationPrograms(db: DB, stationIds: readonly string[], programs: Program[], now: Date): number {
   return db.transaction(() => {
@@ -117,6 +144,7 @@ function replaceStationPrograms(db: DB, stationIds: readonly string[], programs:
     for (const stationId of stationIds) {
       remove.run(stationId, todayStart)
       recordStationFetch(db, stationId, now)
+      if (hasPastCoverage(db, stationId, now)) recordHistoryCovered(db, stationId, now)
     }
     return upsertPrograms(db, programs)
   })()
@@ -125,18 +153,29 @@ function replaceStationPrograms(db: DB, stationIds: readonly string[], programs:
 /**
  * キーワードの確認・登録用。対象局のうち、番組表が無いか、前回の取得から EPG_MIN_INTERVAL_HOURS 以上たった局だけを
  * 取得して保存する。stationIds が空なら聴ける全局が対象。定期取得の「取得済み」記録は変えない。
+ * includePast は、30 日プランなら週間番組表より前の日も取得する（局ごとに日数分の通信になる）。
  * 戻り値は取得に失敗した局の数。
  */
 export async function fetchStaleRadikoStations(
   db: DB,
   config: Config,
   stationIds: readonly string[] = [],
-  opts: { preferKeyStation?: boolean; now?: Date; areaFree?: boolean } = {},
+  opts: {
+    preferKeyStation?: boolean
+    now?: Date
+    areaFree?: boolean
+    includePast?: boolean
+    /** タイムフリーで遡れる日数。省略時は設定から判定する。 */
+    pastDays?: number
+  } = {},
 ): Promise<number> {
   const now = opts.now ?? new Date()
   const areaFree = opts.areaFree ?? hasAreaFreePlan(db)
   const targets = stationIds.length > 0 ? stationIds : await listenableStationIds(areaFree)
-  const stale = staleStations(db, targets, now)
+  const pastDays = opts.includePast ? (opts.pastDays ?? timefreePastDays(db)) : 0
+  const needsPast = (id: string): boolean => pastDays > WEEKLY_PAST_DAYS && !hasPastCoverage(db, id, now)
+  const fresh = new Set(staleStations(db, targets, now))
+  const stale = targets.filter((id) => fresh.has(id) || needsPast(id))
   if (stale.length === 0) return 0
 
   const areaMap = await loadAreaMap(db, config, areaFree, opts.preferKeyStation)
@@ -144,6 +183,9 @@ export async function fetchStaleRadikoStations(
   await forEachConcurrently(stale, async (stationId) => {
     try {
       replaceStationPrograms(db, [stationId], await fetchWeeklyPrograms(stationId, areaMap), now)
+      if (needsPast(stationId)) {
+        await fetchPastPrograms(db, stationId, areaMap?.get(stationId) ?? '', pastDays, now)
+      }
     } catch (error) {
       failed++
       recordStationFailure(db, stationId, now)
@@ -227,6 +269,8 @@ export async function refreshEpg(
     allStations?: boolean
     /** エリアフリー契約の有無。省略時は設定から判定する。 */
     areaFree?: boolean
+    /** タイムフリーで遡れる日数。省略時は設定から判定する。 */
+    pastDays?: number
   } = {},
 ): Promise<RefreshEpgResult> {
   const now = opts.now ?? new Date()
@@ -234,8 +278,10 @@ export async function refreshEpg(
   const radiko = await refreshRadiko(db, config, now, opts.force ?? false, areaFree, opts.allStations ?? false)
 
   // タイムフリー窓を過ぎた古い回を掃除（DB の肥大化防止）。
+  const pastDays = opts.pastDays ?? timefreePastDays(db)
+  if (pastDays <= WEEKLY_PAST_DAYS) clearHistoryCoverage(db)
   const cutoff = new Date(now)
-  cutoff.setDate(now.getDate() - PROGRAM_RETENTION_DAYS)
+  cutoff.setDate(now.getDate() - pastDays - RETENTION_MARGIN_DAYS)
   const pruned = prunePrograms(db, stampFromDate(cutoff))
   if (pruned > 0) logger.info(`programs prune`, { removed: pruned })
 
